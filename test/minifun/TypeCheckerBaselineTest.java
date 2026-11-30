@@ -216,7 +216,7 @@ public class TypeCheckerBaselineTest {
     @Test
     @DisplayName("TC_BASE_27: Errore in LetFunExpr quando il tipo annotato non è una funzione")
     public void testTC_BASE_27_InvalidLetFunAnnotatedTypeNotFunction() {
-        String code = "letfun f : int = fun x : int => x in f";
+        String code = "letfun f : int = 5 in f";
         assertThrows(TypeException.class, () -> parseAndCheck(code));
     }
 
