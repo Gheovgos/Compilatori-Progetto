@@ -219,8 +219,17 @@ public class TypeChecker {
     }
 
     /*
-        Introduce una variabile fresca t' per la funzione ricorsiva stessa e una variabile fresca t'' per il parametro formale, inserendole entrambe nell'ambiente ricorsivo, così che eventuali chiamate ricorisive interne ad f siano visibili.
-        Inferisce il corpo della funzione, unifica con il tipo funzionale ricavato, generalizza il tipo risultante di f tramite gener e infine inferisce il corpo dopo l' "in"
+        Data un'espressione letfun f [: T] = funbody in body in un ambiente gamma:
+        1. l'algoritmo fa un'ipotesi iniziale sul tipo di f: crea due variabil di tipo fresche t_1 e t_2 e ipotizza che f abbia tipo provvisorio T_provv = t_1 -> t_2
+           Se c'è un'annotazione esplicita (ad esempio T) verifica che T sia un tipo funzione e usa T_provv = T
+           Estende poi l'ambiente di tipi con questo nuovo tipo assunto (ottenendo un nuovo ambiente che chiamiamo rec_gamma)
+        2. inferisce il corpo della funnzione funbody chiamando ricorsivamente infer(funbody, rec_gamma) ottenendo una sostituzione S1 e il tipo effettivamente inferito T_functiobody
+        3. unifica il tipo ipotizzato e aggiornato con S1 con quello appena inferito ottenendo S2 = unify(S1(T_provv, T_functionbody)
+           compone S2 e S1 ottenendo Sfun, dunque il tipo definitivo della funzione è T_f = Sfun(T_provv)
+        4. Aggiorna l'ambiente di tipi originale con i vincoli appena scoperti (applica Sfun a gamma) ottenendo gamma'
+           generalizza il tipo della funzione T_f tramite gener per quantificare universalmente tutte le variabili libere rimaste in T_f, ottenendo il relativo politipo sigma_f
+        5. estende gamma' con il politipo sigma_f e inferisce body, ottenendo la coppia (S3, T_result)
+           compone S3 con Sfun e restituisce la coppia (S3Sfun, T_res)
      */
     private InferResult inferLetFun(LetFunExpr lf, TypeEnvironment gamma) {
         //variabile fresca per la funzione ricorsiva (oppure annotazione esplicita se presente)
