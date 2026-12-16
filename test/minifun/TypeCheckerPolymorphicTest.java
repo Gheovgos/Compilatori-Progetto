@@ -203,4 +203,139 @@ public class TypeCheckerPolymorphicTest {
         assertThrows(TypeException.class, () -> typeChecker.unify(new IntType(), new BoolType()));
     }
 
+    @Test
+    @DisplayName("TC_POLY_18: unify applica l'Occurs Check bloccando tipi ricorsivi infiniti")
+    public void testTC_POLY_18_UnifyOccursCheckRejectsInfiniteType() {
+        VarType alpha = new VarType("a");
+        Type infinite = new FunType(new IntType(), alpha);
+        TypeException ex = assertThrows(TypeException.class, () -> typeChecker.unify(alpha, infinite));
+        assertTrue(ex.getMessage().contains("Occurs check failed"));
+    }
+
+
+    // SEZIONE 3: TASK 3 - Type Inference e Let-Polymorphism (Classi Valide)
+
+    @Test
+    @DisplayName("TC_POLY_19: Inferenza funzione identità senza annotazioni (a -> a)")
+    public void testTC_POLY_19_InferUnannotatedIdentityFunction() {
+        Type result = parseAndCheck("fun x => x");
+        FunType ft = assertInstanceOf(FunType.class, result);
+        VarType alpha = assertInstanceOf(VarType.class, ft.left());
+        assertEquals(alpha, ft.right());
+    }
+
+    @Test
+    @DisplayName("TC_POLY_20: Inferenza funzione anonima senza annotazioni vincolata da operatore +")
+    public void testTC_POLY_20_InferUnannotatedArithmeticFunction() {
+        assertEquals(new FunType(new IntType(), new IntType()), parseAndCheck("fun x => x + 1"));
+    }
+
+    @Test
+    @DisplayName("TC_POLY_21: Inferenza funzione di ordine superiore twice: (a -> a) -> (a -> a)")
+    public void testTC_POLY_21_InferHigherOrderTwiceFunction() {
+        Type result = parseAndCheck("fun f => fun x => f (f x)");
+        FunType outer = assertInstanceOf(FunType.class, result);
+        FunType paramF = assertInstanceOf(FunType.class, outer.left());
+        FunType innerFun = assertInstanceOf(FunType.class, outer.right());
+        VarType alpha = assertInstanceOf(VarType.class, paramF.left());
+
+        assertAll(
+                () -> assertEquals(alpha, paramF.right()),
+                () -> assertEquals(alpha, innerFun.left()),
+                () -> assertEquals(alpha, innerFun.right())
+        );
+    }
+
+    @Test
+    @DisplayName("TC_POLY_22: Let-Polymorphism su funzione identità istanziata su bool e int")
+    public void testTC_POLY_22_ValidLetPolymorphismIdentity() {
+        String code = "let id = fun x => x in if (id true) then (id 1) else 0";
+        assertEquals(new IntType(), parseAndCheck(code));
+    }
+
+    @Test
+    @DisplayName("TC_POLY_23: Let-Polymorphism su funzione const a due parametri (forall a b. a -> b -> a)")
+    public void testTC_POLY_23_ValidLetPolymorphismConst() {
+        String code = "let const = fun x => fun y => x "
+                + "in if ((const true) 1) then ((const 10) false) else 0";
+        assertEquals(new IntType(), parseAndCheck(code));
+    }
+
+    @Test
+    @DisplayName("TC_POLY_24: Funzione ricorsiva letfun senza annotazioni (sintassi Fragment 4)")
+    public void testTC_POLY_24_ValidUnannotatedRecursiveLetFun() {
+        String code = "letfun sum n = if n == 0 then 0 else n + (sum (n - 1)) in sum 5";
+        assertEquals(new IntType(), parseAndCheck(code));
+    }
+
+    @Test
+    @DisplayName("TC_POLY_25: Funzione polimorfica definita con letfun senza annotazioni")
+    public void testTC_POLY_25_ValidPolymorphicLetFun() {
+        String code = "letfun id x = x in if (id true) then (id 1) else 0";
+        assertEquals(new IntType(), parseAndCheck(code));
+    }
+
+    @Test
+    @DisplayName("TC_POLY_26: Funzione ricorsiva divergente polimorfica (forall a b. a -> b)")
+    public void testTC_POLY_26_ValidDivergingPolymorphicLetFun() {
+        String code = "letfun loop x = loop x in if (loop 1) then (loop true) else 0";
+        assertEquals(new IntType(), parseAndCheck(code));
+    }
+
+    @Test
+    @DisplayName("TC_POLY_27: Propagazione dei vincoli tra condizione e rami in IfExpr senza annotazioni")
+    public void testTC_POLY_27_InferIfExprPropagatesConstraints() {
+        Type expected = new FunType(new BoolType(), new FunType(new IntType(), new IntType()));
+        assertEquals(expected, parseAndCheck("fun x => fun y => if x then y + 1 else y"));
+    }
+
+    @Test
+    @DisplayName("TC_POLY_28: LetFunExpr con corpo funzionale indiretto (ramo non-FunExpr valido)")
+    public void testTC_POLY_28_ValidLetFunWithIndirectFunctionBody() {
+        String code = "letfun f = (let g = fun x => x in g) in f 5";
+        assertEquals(new IntType(), parseAndCheck(code));
+    }
+
+    // SEZIONE 4: CLASSI NON VALIDE E CASI LIMITE SEMANTICI
+
+    @Test
+    @DisplayName("TC_POLY_29: Auto-applicazione (fun x => x x) rifiutata dall'Occurs Check")
+    public void testTC_POLY_29_InvalidSelfApplicationOccursCheck() {
+        TypeException ex = assertThrows(TypeException.class, () -> parseAndCheck("fun x => x x"));
+        assertTrue(ex.getMessage().contains("Occurs check failed"));
+    }
+
+    @Test
+    @DisplayName("TC_POLY_30: Parametro di lambda monomorfico usato su tipi diversi (no Rank-2)")
+    public void testTC_POLY_30_InvalidPolymorphicUseOfLambdaParameter() {
+        String code = "fun id => if (id true) then (id 1) else 0";
+        assertThrows(TypeException.class, () -> parseAndCheck(code));
+    }
+
+    @Test
+    @DisplayName("TC_POLY_31: Variabile libera di scope esterno catturata da let non deve essere generalizzata")
+    public void testTC_POLY_31_InvalidOverGeneralizationOfOuterFreeVar() {
+        String code = "fun x => let y = x in if y then (x + 1) else 0";
+        assertThrows(TypeException.class, () -> parseAndCheck(code));
+    }
+
+    @Test
+    @DisplayName("TC_POLY_32: Conflitto tra tipo inferito nella guardia e nel ramo then di IfExpr")
+    public void testTC_POLY_32_InvalidIfExprCrossBranchConflict() {
+        String code = "fun x => if x then (x + 1) else 0";
+        assertThrows(TypeException.class, () -> parseAndCheck(code));
+    }
+
+    @Test
+    @DisplayName("TC_POLY_33: Errore di tipo in funzione ricorsiva letfun senza annotazioni")
+    public void testTC_POLY_33_InvalidUnannotatedRecursiveLetFun() {
+        String code = "letfun f x = if x == 0 then true else (f (x - 1)) + 1 in f 5";
+        assertThrows(TypeException.class, () -> parseAndCheck(code));
+    }
+
+    @Test
+    @DisplayName("TC_POLY_34: LetFunExpr con corpo non funzionale (ramo non-FunExpr non valido)")
+    public void testTC_POLY_34_InvalidLetFunWithNonFunctionBody() {
+        assertThrows(TypeException.class, () -> parseAndCheck("letfun f = 5 in f"));
+    }
 }
