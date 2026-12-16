@@ -9,16 +9,12 @@ import java.util.Set;
 
 public class TypeChecker {
 
-    private boolean isSameType(Type t1, Type t2)
-    {
-        return t1.equals(t2);
-    }
     private int freshCounter = 0;
 
     //Coppia di ritorno dell'Algoritmo W
     public record InferResult(Type type, Substitution subst) {}
 
-     // avvia l'inferenza tramite Algoritmo W e restituisce il monotipo risolto S(tau).
+    // avvia l'inferenza tramite Algoritmo W e restituisce il monotipo risolto S(tau).
 
     public Type check(Expr expr, TypeEnvironment gamma) {
         freshCounter = 0;
@@ -191,7 +187,7 @@ public class TypeChecker {
 
     /*
         Determina il tipo atteso per gli operandi in base all'operazione e il tipo di ritorno. Inferisce in sequenza l'operando sinistro e quello destro, unifica entrambi i risultati con il tipo atteso e restituisce il tipo dell'operatore
-     */
+    */
     private InferResult inferBinOp(BinOpExpr b, TypeEnvironment gamma) {
         Type expectedOperandType;
         Type returnType;
